@@ -1,0 +1,12 @@
+{
+  "framework": null,
+  "installCommand": "true",
+  "buildCommand": "true",
+  "outputDirectory": "deploy/vercel/public",
+  "rewrites": [
+    { "source": "/", "destination": "https://autoshopsystem.onrender.com/index.php" },
+    { "source": "/index.php", "destination": "https://autoshopsystem.onrender.com/index.php" },
+    { "source": "/health.php", "destination": "https://autoshopsystem.onrender.com/health.php" },
+    { "source": "/assets/:path*", "destination": "https://autoshopsystem.onrender.com/assets/:path*" }
+  ]
+}

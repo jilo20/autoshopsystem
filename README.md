@@ -53,8 +53,7 @@ The Blueprint uses a free Render web service for an initial demo. It can sleep o
 ### 3. Add the Vercel URL
 
 1. Import the same Git repository into Vercel. Keep the **Root Directory** at the repository root and use the **Other** preset. Leave the build and output settings to the included configuration, which serves only the Vercel routing project's static fallback page.
-2. Add `RENDER_ORIGIN` as a Vercel environment variable for each environment you deploy. Use the actual Render URL, such as `https://YOUR-SERVICE.onrender.com`, with no path. [Vercel environment variables](https://vercel.com/docs/environment-variables)
-3. Deploy using [the included project configuration](vercel.mjs). Vercel forwards the app, calendar requests, and assets to Render. The two URLs have separate browser sessions, so sign in again if you switch domains. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites)
+2. Deploy using [the included project configuration](vercel.json). Its rewrite destinations point to `https://autoshopsystem.onrender.com`. Update them if your Render URL changes. Vercel forwards the app, calendar requests, and assets to Render. The two URLs have separate browser sessions, so sign in again if you switch domains. [Vercel external rewrites](https://vercel.com/docs/routing/rewrites)
 
 Before sharing the chosen URL, test `/health.php`, sign-in, a sample appointment, the owner calendar, and sign-out on that URL. Keep database credentials and setup keys out of Git and Vercel.
 
