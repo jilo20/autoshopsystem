@@ -7,7 +7,6 @@ require __DIR__ . '/screens.php';
 
 $title = $navigation[$page] ?? 'Sign in';
 $dateLabel = date('l, F j, Y');
-$schedule = $user && in_array($user['role'], ['owner', 'customer'], true) && !$setupError ? shopSchedule($db) : null;
 $serviceList = !$setupError && (!$user || $page === 'book') ? rows($db, 'SELECT * FROM services ORDER BY name') : [];
 ?>
 <!doctype html>
@@ -96,9 +95,9 @@ $serviceList = !$setupError && (!$user || $page === 'book') ? rows($db, 'SELECT 
             <?php showFlash($flash); ?>
 
             <?php if ($jobId): ?>
-                <?php appointmentScreen($db, $user, $page, $jobId, $schedule, $listCriteria); ?>
+                <?php appointmentScreen($db, $user, $page, $jobId, $hours, $listCriteria); ?>
             <?php elseif ($page === 'overview'): ?>
-                <?php ownerOverview($db, $schedule, $period); ?>
+                <?php ownerOverview($db, shopSchedule($db, $hours), $period); ?>
             <?php elseif ($page === 'schedule'): ?>
                 <section class="panel">
                     <div class="panel-heading"><h2>Shop calendar</h2><p><?= escape(shopHoursLabel($hours)) ?> · Philippine time</p></div>

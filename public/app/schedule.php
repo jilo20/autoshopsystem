@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
 
-function shopSchedule(ShopDatabase $db): array
+function shopSchedule(ShopDatabase $db, ?array $hours = null): array
 {
     $occupiedUntil = $db->usesPostgres() ? "LOCALTIMESTAMP(0) + INTERVAL '15 minutes'" : 'DATE_ADD(NOW(), INTERVAL 15 MINUTE)';
     return [
-        'hours' => row($db, 'SELECT * FROM shop_settings WHERE id = 1'),
+        'hours' => $hours ?? row($db, 'SELECT * FROM shop_settings WHERE id = 1'),
         'mechanics' => rows($db, "SELECT id, name FROM users WHERE role = 'mechanic' AND active = TRUE ORDER BY name"),
         'bays' => rows($db, 'SELECT id, name FROM service_bays ORDER BY id'),
         'bookings' => rows($db, "SELECT id, mechanic_id, bay_id,

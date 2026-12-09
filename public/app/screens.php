@@ -112,11 +112,6 @@ function ownerOverview(ShopDatabase $db, array $schedule, string $period): void
     };
     $range = [$from->format('Y-m-d'), $through->format('Y-m-d')];
     $todayRange = [$today->format('Y-m-d'), $today->modify('+1 day')->format('Y-m-d')];
-    $snapshot = row($db, "SELECT
-        COUNT(CASE WHEN booking_status = 'confirmed' AND scheduled_at >= ? AND scheduled_at < ? THEN 1 END) AS today,
-        COUNT(CASE WHEN booking_status = 'confirmed' AND arrived_at IS NOT NULL AND completed_at IS NULL THEN 1 END) AS ongoing,
-        COUNT(CASE WHEN completed_at >= ? AND completed_at < ? THEN 1 END) AS completed,
-        COUNT(CASE WHEN booking_status = 'pending' THEN 1 END) AS pending FROM appointments", [...$todayRange, ...$todayRange]);
     $minutesBetween = $db->usesPostgres()
         ? static fn (string $start, string $end): string => "TRUNC(EXTRACT(EPOCH FROM ($end - $start)) / 60)"
         : static fn (string $start, string $end): string => "TIMESTAMPDIFF(MINUTE, $start, $end)";
@@ -124,15 +119,21 @@ function ownerOverview(ShopDatabase $db, array $schedule, string $period): void
     $repairMinutes = $minutesBetween('repair_started_at', 'completed_at');
     $estimateError = $minutesBetween('estimated_finish_at', 'completed_at');
     $bookedMinutes = $minutesBetween('scheduled_at', 'scheduled_end');
-    $report = row($db, "SELECT COUNT(*) AS visited, ROUND(AVG($waitMinutes)) AS wait_minutes,
-        ROUND(AVG($repairMinutes)) AS repair_minutes, ROUND(AVG(ABS($estimateError))) AS estimate_error
-        FROM appointments WHERE completed_at >= ? AND completed_at < ?", $range);
-    $exceptions = row($db, "SELECT
+    $completedInPeriod = 'completed_at >= ? AND completed_at < ?';
+    $metrics = row($db, "SELECT
+        COUNT(CASE WHEN booking_status = 'confirmed' AND scheduled_at >= ? AND scheduled_at < ? THEN 1 END) AS today,
+        COUNT(CASE WHEN booking_status = 'confirmed' AND arrived_at IS NOT NULL AND completed_at IS NULL THEN 1 END) AS ongoing,
+        COUNT(CASE WHEN completed_at >= ? AND completed_at < ? THEN 1 END) AS completed,
+        COUNT(CASE WHEN booking_status = 'pending' THEN 1 END) AS pending,
+        COUNT(CASE WHEN $completedInPeriod THEN 1 END) AS visited,
+        ROUND(AVG(CASE WHEN $completedInPeriod THEN $waitMinutes END)) AS wait_minutes,
+        ROUND(AVG(CASE WHEN $completedInPeriod THEN $repairMinutes END)) AS repair_minutes,
+        ROUND(AVG(CASE WHEN $completedInPeriod THEN ABS($estimateError) END)) AS estimate_error,
         COUNT(CASE WHEN cancelled_at >= ? AND cancelled_at < ? THEN 1 END) AS cancellations,
         COUNT(CASE WHEN booking_status = 'confirmed' AND scheduled_at >= ? AND scheduled_at < ? AND schedule_warning LIKE '%booked%' THEN 1 END) AS conflicts,
         COALESCE(SUM(CASE WHEN booking_status = 'confirmed' AND scheduled_at >= ? AND scheduled_at < ?
             THEN $bookedMinutes ELSE 0 END), 0) AS booked_minutes FROM appointments",
-        [...$range, ...$range, ...$range]);
+        [...$todayRange, ...$todayRange, ...$range, ...$range, ...$range, ...$range, ...$range, ...$range, ...$range]);
     $requests = rows($db, APPOINTMENT_SELECT . " WHERE a.booking_status = 'pending' ORDER BY a.requested_at LIMIT 5");
     $warnings = rows($db, APPOINTMENT_SELECT . ' WHERE ' . scheduleWarningCondition($db) . ' ORDER BY a.scheduled_at LIMIT 5', [$schedule['hours']['closes_at']]);
     $mechanicCount = count($schedule['mechanics']);
@@ -150,7 +151,7 @@ function ownerOverview(ShopDatabase $db, array $schedule, string $period): void
     ?>
     <div class="metric-grid">
         <?php foreach (['today' => 'Scheduled today', 'ongoing' => 'Ongoing repairs', 'completed' => 'Completed today', 'pending' => 'Pending requests'] as $key => $label): ?>
-            <div class="panel metric" data-metric="<?= escape($key) ?>"><span><?= escape($label) ?></span><strong><?= (int) $snapshot[$key] ?></strong></div>
+            <div class="panel metric" data-metric="<?= escape($key) ?>"><span><?= escape($label) ?></span><strong><?= (int) $metrics[$key] ?></strong></div>
         <?php endforeach ?>
     </div>
     <div class="overview-layout">
@@ -179,13 +180,13 @@ function ownerOverview(ShopDatabase $db, array $schedule, string $period): void
             <nav class="segmented" aria-label="Report period"><?php foreach (['today', 'week', 'month'] as $choice): ?><a href="index.php?period=<?= $choice ?>" <?= $choice === $period ? 'aria-current="page"' : '' ?>><?= ucfirst($choice) ?></a><?php endforeach ?></nav>
         </div>
         <dl class="report-grid">
-            <div><dt>Vehicles serviced</dt><dd><?= (int) $report['visited'] ?></dd></div>
-            <div><dt>Average wait</dt><dd><?= escape(formatMinutes($report['wait_minutes'] === null ? null : (int) $report['wait_minutes'])) ?></dd></div>
-            <div><dt>Average repair</dt><dd><?= escape(formatMinutes($report['repair_minutes'] === null ? null : (int) $report['repair_minutes'])) ?></dd></div>
-            <div><dt>Average estimate error</dt><dd><?= escape(formatMinutes($report['estimate_error'] === null ? null : (int) $report['estimate_error'])) ?></dd></div>
-            <div><dt>Booking utilization</dt><dd><?= $room > 0 ? round((int) $exceptions['booked_minutes'] / $room * 100) . '%' : '—' ?></dd></div>
-            <div><dt>Accepted conflicts</dt><dd><?= (int) $exceptions['conflicts'] ?></dd></div>
-            <div><dt>Cancellations</dt><dd><?= (int) $exceptions['cancellations'] ?></dd></div>
+            <div><dt>Vehicles serviced</dt><dd><?= (int) $metrics['visited'] ?></dd></div>
+            <div><dt>Average wait</dt><dd><?= escape(formatMinutes($metrics['wait_minutes'] === null ? null : (int) $metrics['wait_minutes'])) ?></dd></div>
+            <div><dt>Average repair</dt><dd><?= escape(formatMinutes($metrics['repair_minutes'] === null ? null : (int) $metrics['repair_minutes'])) ?></dd></div>
+            <div><dt>Average estimate error</dt><dd><?= escape(formatMinutes($metrics['estimate_error'] === null ? null : (int) $metrics['estimate_error'])) ?></dd></div>
+            <div><dt>Booking utilization</dt><dd><?= $room > 0 ? round((int) $metrics['booked_minutes'] / $room * 100) . '%' : '—' ?></dd></div>
+            <div><dt>Accepted conflicts</dt><dd><?= (int) $metrics['conflicts'] ?></dd></div>
+            <div><dt>Cancellations</dt><dd><?= (int) $metrics['cancellations'] ?></dd></div>
         </dl>
     </section>
 <?php }
@@ -253,7 +254,7 @@ function bookingForm(string $page, array $services, array $hours): void
     </section>
 <?php }
 
-function appointmentScreen(ShopDatabase $db, array $user, string $page, int $id, ?array $schedule, array $criteria): void
+function appointmentScreen(ShopDatabase $db, array $user, string $page, int $id, array $hours, array $criteria): void
 {
     [$filter, $parameters] = appointmentAccess($user);
     $job = row($db, APPOINTMENT_SELECT . " WHERE a.id = ? AND $filter", [$id, ...$parameters]);
@@ -270,7 +271,8 @@ function appointmentScreen(ShopDatabase $db, array $user, string $page, int $id,
     $pending = in_array($status, ['pending', 'proposed'], true);
     $estimatedSlot = null;
     $wait = null;
-    if ($schedule && ($pending || ($status === 'confirmed' && $job['repair_status'] === 'confirmed'))) {
+    if ($role !== 'mechanic' && ($pending || ($status === 'confirmed' && $job['repair_status'] === 'confirmed'))) {
+        $schedule = shopSchedule($db, $hours);
         $from = max($now, new DateTimeImmutable($job['scheduled_at'] ?? $job['requested_at']));
         $slotSchedule = $schedule;
         $slotSchedule['bookings'] = array_filter($schedule['bookings'], fn ($booking) => (int) $booking['id'] !== $id);
