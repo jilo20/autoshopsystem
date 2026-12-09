@@ -24,6 +24,8 @@ $serviceList = !$setupError && (!$user || $page === 'book') ? rows($db, 'SELECT 
         <script defer src="assets/fullcalendar/fullcalendar.global.js"></script>
         <script defer src="assets/fullcalendar/global.js"></script>
         <script defer src="assets/calendar.js"></script>
+    <?php elseif ($user && !$setupError): ?>
+        <script defer src="assets/navigation.js"></script>
     <?php endif ?>
 </head>
 <body>
@@ -87,7 +89,7 @@ $serviceList = !$setupError && (!$user || $page === 'book') ? rows($db, 'SELECT 
                 <form action="index.php" method="post"><?= actionFields('logout') ?><button type="submit">Sign out</button></form>
             </div>
         </aside>
-        <main class="workspace">
+        <main class="workspace"<?= $flash ? ' data-has-flash' : '' ?>>
             <header class="workspace-header">
                 <div><p class="date-label"><?= escape($dateLabel) ?></p><h1><?= escape($jobId ? 'Appointment details' : ($page === 'overview' ? 'Shop overview' : $title)) ?></h1></div>
                 <?php if ($page === 'appointments' && !$jobId): ?><a class="button button-primary" href="index.php?page=book">Book a service</a><?php endif ?>
