@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: auto-repair-shop
+    runtime: docker
+    plan: free
+    healthCheckPath: /health.php
+    envVars:
+      - key: SHOP_SECURE_COOKIES
+        value: "1"
+      - key: SHOP_DB_DRIVER
+        value: pgsql
+      - key: SHOP_DB_HOST
+        sync: false
+      - key: SHOP_DB_PORT
+        value: "5432"
+      - key: SHOP_DB_NAME
+        value: postgres
+      - key: SHOP_DB_USER
+        sync: false
+      - key: SHOP_DB_PASSWORD
+        sync: false
+      - key: SHOP_DB_SSL
+        value: "1"
+      - key: SHOP_SETUP_KEY
+        sync: false

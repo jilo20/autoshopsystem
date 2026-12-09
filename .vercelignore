@@ -1,0 +1,7 @@
+/public/
+/database/
+/src/
+/release/
+/.env
+/.env.*
+/config.local.php

@@ -1,0 +1,16 @@
+{
+  "name": "autoshopsystem",
+  "version": "1.0.0",
+  "description": "Auto Repair Shop scheduling and service tracking",
+  "scripts": {
+    "build": "tailwindcss -i ./src/input.css -o ./public/assets/app.css --minify",
+    "dev": "tailwindcss -i ./src/input.css -o ./public/assets/app.css --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

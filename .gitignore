@@ -1,0 +1,6 @@
+/node_modules/
+/public/config.local.php
+/release/
+.vercel/
+.env
+.env.*
