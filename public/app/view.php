@@ -14,9 +14,13 @@ $serviceList = !$setupError && (!$user || $page === 'book') ? rows($db, 'SELECT 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#142238">
     <title><?= escape($title) ?> · Auto Repair Shop</title>
     <link rel="icon" type="image/png" href="assets/repair-tool-logo.png">
+    <link rel="apple-touch-icon" href="assets/app-180.png">
+    <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="assets/app.css">
+    <script defer src="assets/pwa.js"></script>
     <?php if ($page === 'schedule' && !$jobId): ?>
         <link rel="stylesheet" href="assets/fullcalendar/skeleton.css">
         <link rel="stylesheet" href="assets/fullcalendar/theme.css">
