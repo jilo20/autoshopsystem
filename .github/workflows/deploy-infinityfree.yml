@@ -1,0 +1,85 @@
+name: Deploy InfinityFree test site
+
+on:
+  push:
+    branches: [infinityfree]
+    paths:
+      - public/**
+      - src/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy-infinityfree.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinityfree-test-site
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: infinityfree-test
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Build the app stylesheet
+        run: |
+          npm ci
+          npm run build
+      - name: Install the FTPS client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lftp
+      - name: Publish app files to InfinityFree
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.INFINITYFREE_FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.INFINITYFREE_FTP_PASSWORD }}
+        run: |
+          : "${FTP_USERNAME:?Add INFINITYFREE_FTP_USERNAME to the infinityfree-test environment}"
+          : "${LFTP_PASSWORD:?Add INFINITYFREE_FTP_PASSWORD to the infinityfree-test environment}"
+          if [[ "$FTP_USERNAME" != if0_43669356 ]]; then
+            echo 'The FTP username must belong to the InfinityFree test account.' >&2
+            exit 1
+          fi
+
+          stage=$(mktemp -d)
+          git archive HEAD public/ | tar -x -C "$stage"
+          test ! -e "$stage/public/config.local.php"
+          cp public/assets/app.css "$stage/public/assets/app.css"
+          mkdir "$stage/initial-config"
+          node --input-type=module - "$stage/initial-config/config.local.php" <<'NODE'
+          import { writeFileSync } from 'node:fs';
+
+          // InfinityFree uses the same hosting-account credentials for FTP and MySQL.
+          const config = {
+            host: 'sql109.infinityfree.com',
+            name: 'if0_43669356_autoshop_test',
+            user: process.env.FTP_USERNAME,
+            password: process.env.LFTP_PASSWORD,
+            setup_key: '',
+          };
+          const encoded = Buffer.from(JSON.stringify(config)).toString('base64');
+          const source = `<?php\nreturn json_decode(base64_decode('${encoded}'), true, flags: JSON_THROW_ON_ERROR);\n`;
+          writeFileSync(process.argv[2], source, { mode: 0o600 });
+          NODE
+          cd "$stage"
+
+          lftp -u "$FTP_USERNAME" --env-password ftp://ftpupload.net <<'FTP'
+          set cmd:fail-exit yes
+          set ftp:ssl-force yes
+          set ftp:ssl-protect-data yes
+          set ssl:verify-certificate yes
+          set net:timeout 20
+          set net:max-retries 2
+          mirror --reverse --no-perms public/ /htdocs/
+          mirror --reverse --no-perms --only-missing initial-config/ /htdocs/
+          bye
+          FTP
