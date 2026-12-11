@@ -1,0 +1,14 @@
+{
+  "name": "Auto Repair Shop",
+  "short_name": "Auto Shop",
+  "description": "Book vehicle service and track your repairs.",
+  "start_url": "./index.php",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#142238",
+  "background_color": "#f2f5f9",
+  "icons": [
+    { "src": "assets/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
