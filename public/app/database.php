@@ -58,11 +58,11 @@ function shopConfiguration(): array
     return is_file($configPath) ? require $configPath : [];
 }
 
-function database(): ShopDatabase
+function database(?callable $recordTiming = null): ShopDatabase
 {
     return match (getenv('SHOP_DB_DRIVER') ?: 'mysql') {
         'mysql' => new ShopDatabase(connectMySql()),
-        'pgsql' => new ShopDatabase(connectPostgres()),
+        'pgsql' => new ShopDatabase(connectPostgres($recordTiming)),
         default => throw new RuntimeException('Unknown shop database driver.'),
     };
 }
@@ -97,7 +97,7 @@ function connectMySql(): mysqli
     return $connection;
 }
 
-function connectPostgres(): PDO
+function connectPostgres(?callable $recordTiming = null): PDO
 {
     $host = getenv('SHOP_DB_HOST') ?: '';
     $name = getenv('SHOP_DB_NAME') ?: 'postgres';
@@ -119,9 +119,16 @@ function connectPostgres(): PDO
         }
         $dsn .= ";sslrootcert=$caFile";
     }
+    $connectStart = hrtime(true);
     $connection = new PDO($dsn, $user, (string) getenv('SHOP_DB_PASSWORD'), [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $setupStart = hrtime(true);
     $connection->exec('SET search_path TO pg_catalog, autoshop');
     $connection->exec("SET TIME ZONE 'Asia/Manila'");
+    if ($recordTiming !== null) {
+        $setupEnd = hrtime(true);
+        $recordTiming('db_connect', $setupStart - $connectStart);
+        $recordTiming('db_setup', $setupEnd - $setupStart);
+    }
     return $connection;
 }
 
